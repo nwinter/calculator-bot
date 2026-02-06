@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CalculatorBot</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1a1b2e;
+    --panel-bg: #12131f;
+    --border: #2a2b4a;
+    --accent: #7c5cff;
+    --accent-glow: #9d7fff;
+    --text: #e0e0f0;
+    --text-dim: #8888aa;
+    --success: #4cdf8b;
+    --warning: #ffb347;
+    --danger: #ff6b6b;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: 12px;
+    min-height: 48px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+  }
+  .logo .bot { font-size: 26px; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--accent-glow); transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  button.secondary:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(124, 92, 255, 0.1);
+  }
+  button.success { background: var(--success); color: #111; }
+  button.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  button.danger:hover { background: var(--danger); color: white; }
+
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .editor-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .editor-wrap {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+  }
+
+  .cm-editor {
+    height: 100%;
+    font-size: 14px;
+  }
+  .cm-editor .cm-scroller {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    line-height: 1.6;
+  }
+  .cm-editor.cm-focused { outline: none; }
+  .cm-editor .cm-gutters {
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .cm-editor .cm-activeLineGutter { background: rgba(124, 92, 255, 0.15); }
+  .cm-editor .cm-activeLine { background: rgba(124, 92, 255, 0.06); }
+  .cm-editor .cm-selectionBackground { background: rgba(124, 92, 255, 0.3) !important; }
+  .cm-editor .cm-cursor { border-left-color: var(--accent-glow); }
+  .cm-editor .cm-tooltip {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .cm-editor .cm-tooltip-autocomplete ul li {
+    padding: 4px 8px;
+    color: var(--text);
+  }
+  .cm-editor .cm-tooltip-autocomplete ul li[aria-selected] {
+    background: var(--accent);
+    color: white;
+  }
+  .cm-editor .cm-completionIcon { display: none; }
+  .cm-editor .cm-diagnostic { border-radius: 4px; padding: 4px 8px; }
+  .cm-editor .cm-diagnostic-error { border-left: 3px solid var(--danger); }
+  .cm-editor .cm-diagnostic-warning { border-left: 3px solid var(--warning); }
+  .cm-editor .cm-panels { background: var(--panel-bg); }
+  .cm-editor .cm-panel.cm-search {
+    background: var(--panel-bg);
+    padding: 8px;
+  }
+  .cm-editor .cm-panel.cm-search input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .cm-editor .cm-panel.cm-search button {
+    padding: 2px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+  }
+  .cm-editor .cm-foldGutter span { color: var(--text-dim); }
+
+  .preview-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .preview-frame {
+    flex: 1;
+    border: none;
+    background: white;
+    width: 100%;
+    height: 100%;
+  }
+
+  .divider {
+    width: 4px;
+    background: var(--border);
+    cursor: col-resize;
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .divider:hover, .divider.dragging { background: var(--accent); }
+
+  /* Share modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 520px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal h2 { margin-bottom: 12px; font-size: 18px; }
+  .modal p { color: var(--text-dim); font-size: 13px; margin-bottom: 16px; }
+  .share-url-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .share-url-box input {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-family: monospace;
+  }
+  .share-url-box input:focus { outline: none; border-color: var(--accent); }
+  .copied-msg {
+    color: var(--success);
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .copied-msg.show { opacity: 1; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Gallery */
+  .gallery-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .gallery-overlay.hidden { display: none; }
+  .gallery {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 700px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .gallery h2 { margin-bottom: 16px; }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .gallery-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .gallery-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(124, 92, 255, 0.2);
+  }
+  .gallery-card h3 { font-size: 14px; margin-bottom: 6px; }
+  .gallery-card p { font-size: 11px; color: var(--text-dim); }
+  .gallery-card .preview-thumb {
+    height: 60px;
+    background: white;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    overflow: hidden;
+    font-size: 8px;
+    color: #333;
+    padding: 4px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .main { flex-direction: column; }
+    .editor-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    .divider { width: auto; height: 4px; cursor: row-resize; }
+    header { flex-wrap: wrap; }
+    .logo { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="bot">🤖</span>
+    <span>CalculatorBot</span>
+  </div>
+  <div class="toolbar">
+    <button class="secondary" onclick="showGallery()" title="Starter templates">📁 Examples</button>
+    <button class="secondary" onclick="newFile()" title="Start fresh">✨ New</button>
+    <button onclick="shareCode()" title="Share via link">🔗 Share</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="editor-pane" id="editorPane">
+    <div class="pane-header">
+      <span>HTML + CSS + JS</span>
+      <span id="status" style="color: var(--success)">Ready</span>
+    </div>
+    <div class="editor-wrap" id="editorWrap"></div>
+  </div>
+  <div class="divider" id="divider"></div>
+  <div class="preview-pane">
+    <div class="pane-header">
+      <span>Live Preview</span>
+      <button class="secondary" onclick="refreshPreview()" style="padding: 2px 10px; font-size: 11px;">↻ Refresh</button>
+    </div>
+    <iframe class="preview-frame" id="preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+  </div>
+</div>
+
+<!-- Share modal -->
+<div class="modal-overlay hidden" id="shareModal" onclick="if(event.target===this)closeShare()">
+  <div class="modal">
+    <h2>🔗 Share Your Page</h2>
+    <p>Anyone with this link can see your page! The code is stored right in the URL.</p>
+    <div class="share-url-box">
+      <input type="text" id="shareUrl" readonly onclick="this.select()">
+      <button onclick="copyShareUrl()">📋 Copy</button>
+    </div>
+    <div class="copied-msg" id="copiedMsg">Copied!</div>
+    <div class="modal-actions">
+      <button class="secondary" id="nativeShareBtn" onclick="nativeShare()" style="display:none">📤 Share...</button>
+      <button class="secondary" onclick="closeShare()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gallery modal -->
+<div class="gallery-overlay hidden" id="galleryModal" onclick="if(event.target===this)closeGallery()">
+  <div class="gallery">
+    <h2>📁 Starter Examples</h2>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="modal-actions" style="margin-top: 16px;">
+      <button class="secondary" onclick="closeGallery()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CodeMirror 6 via ESM CDN -->
+<script type="module">
+import {EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightActiveLine, drawSelection, rectangularSelection, crosshairCursor, highlightSpecialChars} from "https://esm.sh/@codemirror/view@6.36.5";
+import {EditorState, Compartment} from "https://esm.sh/@codemirror/state@6.5.2";
+import {html, htmlLanguage} from "https://esm.sh/@codemirror/lang-html@6.4.9";
+import {css} from "https://esm.sh/@codemirror/lang-css@6.3.1";
+import {javascript} from "https://esm.sh/@codemirror/lang-javascript@6.2.3";
+import {defaultKeymap, history, historyKeymap, indentWithTab} from "https://esm.sh/@codemirror/commands@6.8.0";
+import {syntaxHighlighting, HighlightStyle, indentOnInput, bracketMatching, foldGutter, foldKeymap, defaultHighlightStyle, indentUnit} from "https://esm.sh/@codemirror/language@6.10.8";
+import {autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap} from "https://esm.sh/@codemirror/autocomplete@6.18.6";
+import {linter, lintGutter, lintKeymap} from "https://esm.sh/@codemirror/lint@6.8.5";
+import {search, searchKeymap, highlightSelectionMatches} from "https://esm.sh/@codemirror/search@6.5.10";
+import {tags} from "https://esm.sh/@lezer/highlight@1.2.1";
+import {oneDark} from "https://esm.sh/@codemirror/theme-one-dark@6.1.2";
+
+// Custom dark theme to match our app
+const calculatorBotTheme = EditorView.theme({
+  "&": {
+    backgroundColor: "#12131f",
+    color: "#e0e0f0",
+  },
+  ".cm-content": {
+    caretColor: "#9d7fff",
+  },
+  ".cm-gutters": {
+    backgroundColor: "#12131f",
+    color: "#555577",
+    borderRight: "1px solid #2a2b4a",
+  },
+  ".cm-activeLineGutter": {
+    backgroundColor: "rgba(124, 92, 255, 0.15)",
+  },
+  ".cm-activeLine": {
+    backgroundColor: "rgba(124, 92, 255, 0.06)",
+  },
+  ".cm-selectionBackground": {
+    backgroundColor: "rgba(124, 92, 255, 0.3) !important",
+  },
+  "&.cm-focused .cm-selectionBackground": {
+    backgroundColor: "rgba(124, 92, 255, 0.3) !important",
+  },
+  ".cm-cursor": {
+    borderLeftColor: "#9d7fff",
+  },
+}, {dark: true});
+
+// Custom highlight style
+const highlightColors = HighlightStyle.define([
+  { tag: tags.keyword, color: "#ff79c6" },
+  { tag: tags.tagName, color: "#ff6b6b" },
+  { tag: tags.attributeName, color: "#7cc8ff" },
+  { tag: tags.attributeValue, color: "#4cdf8b" },
+  { tag: tags.string, color: "#f1fa8c" },
+  { tag: tags.number, color: "#ffb347" },
+  { tag: tags.bool, color: "#ffb347" },
+  { tag: tags.comment, color: "#6272a4", fontStyle: "italic" },
+  { tag: tags.propertyName, color: "#7cc8ff" },
+  { tag: tags.variableName, color: "#e0e0f0" },
+  { tag: tags.function(tags.variableName), color: "#50fa7b" },
+  { tag: tags.typeName, color: "#8be9fd" },
+  { tag: tags.className, color: "#8be9fd" },
+  { tag: tags.definition(tags.variableName), color: "#50fa7b" },
+  { tag: tags.operator, color: "#ff79c6" },
+  { tag: tags.punctuation, color: "#888899" },
+  { tag: tags.angleBracket, color: "#888899" },
+  { tag: tags.content, color: "#e0e0f0" },
+]);
+
+// Simple HTML linter: check for common mistakes
+const htmlLinter = linter((view) => {
+  const diagnostics = [];
+  const doc = view.state.doc.toString();
+
+  // Check for unclosed tags (basic)
+  const openTags = [];
+  const selfClosing = new Set(["br","hr","img","input","meta","link","area","base","col","embed","param","source","track","wbr"]);
+  const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9]*)[^>]*\/?>/g;
+  let match;
+  while ((match = tagRegex.exec(doc)) !== null) {
+    const full = match[0];
+    const name = match[1].toLowerCase();
+    if (selfClosing.has(name) || full.endsWith("/>")) continue;
+    if (full.startsWith("</")) {
+      if (openTags.length > 0 && openTags[openTags.length - 1].name === name) {
+        openTags.pop();
+      }
+    } else if (!full.startsWith("<!")) {
+      openTags.push({ name, pos: match.index });
+    }
+  }
+
+  for (const tag of openTags) {
+    // Only warn about structural tags to reduce noise
+    if (["div","section","main","article","aside","header","footer","nav","ul","ol","li","table","tr","td","th","thead","tbody","form","select","details","summary","dialog","figure","figcaption","fieldset","blockquote","dl","dd","dt"].includes(tag.name)) {
+      diagnostics.push({
+        from: tag.pos,
+        to: tag.pos + tag.name.length + 2,
+        severity: "warning",
+        message: `<${tag.name}> might not be closed. Add </${tag.name}> somewhere!`,
+      });
+    }
+  }
+
+  return diagnostics;
+}, { delay: 800 });
+
+// Default code
+const defaultCode = `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+    h1 {
+      font-size: 3em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+      margin-bottom: 20px;
+    }
+    .card {
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 30px;
+      text-align: center;
+      max-width: 400px;
+    }
+    button {
+      background: #ff6b6b;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-size: 18px;
+      cursor: pointer;
+      margin-top: 15px;
+      transition: transform 0.2s;
+    }
+    button:hover { transform: scale(1.1); }
+    #counter {
+      font-size: 64px;
+      font-weight: bold;
+      margin: 15px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>🤖 CalculatorBot</h1>
+  <div class="card">
+    <p>Click the button to count!</p>
+    <div id="counter">0</div>
+    <button onclick="count()">Click Me!</button>
+  </div>
+
+  <script>
+    let n = 0;
+    function count() {
+      n++;
+      document.getElementById('counter').textContent = n;
+    }
+  <\/script>
+</body>
+</html>`;
+
+// Load shared code from URL hash
+function loadFromHash() {
+  const hash = window.location.hash.slice(1);
+  if (!hash) return null;
+  try {
+    const base64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = base64.length % 4;
+    const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
+    return decodeURIComponent(escape(atob(padded)));
+  } catch (e) {
+    console.warn('Failed to decode shared URL:', e);
+    return null;
+  }
+}
+
+const initialCode = loadFromHash() || localStorage.getItem('calculatorbot-code') || defaultCode;
+// Clean up hash after loading
+if (window.location.hash) {
+  history.replaceState(null, '', window.location.pathname);
+}
+
+// Create editor
+const updateListener = EditorView.updateListener.of((update) => {
+  if (update.docChanged) {
+    const code = update.state.doc.toString();
+    localStorage.setItem('calculatorbot-code', code);
+    schedulePreview(code);
+  }
+});
+
+const editor = new EditorView({
+  state: EditorState.create({
+    doc: initialCode,
+    extensions: [
+      lineNumbers(),
+      highlightActiveLineGutter(),
+      highlightActiveLine(),
+      highlightSpecialChars(),
+      history(),
+      foldGutter(),
+      drawSelection(),
+      rectangularSelection(),
+      crosshairCursor(),
+      indentOnInput(),
+      bracketMatching(),
+      closeBrackets(),
+      autocompletion(),
+      highlightSelectionMatches(),
+      search(),
+      indentUnit.of("  "),
+      html().support,
+      html(),
+      lintGutter(),
+      htmlLinter,
+      calculatorBotTheme,
+      syntaxHighlighting(highlightColors),
+      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      keymap.of([
+        indentWithTab,
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...searchKeymap,
+        ...historyKeymap,
+        ...foldKeymap,
+        ...completionKeymap,
+        ...lintKeymap,
+      ]),
+      updateListener,
+      EditorView.lineWrapping,
+    ],
+  }),
+  parent: document.getElementById('editorWrap'),
+});
+
+// Expose editor & functions globally
+window._editor = editor;
+window._EditorState = EditorState;
+
+// Debounced preview
+let previewTimer;
+function schedulePreview(code) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => updatePreview(code), 300);
+}
+
+function updatePreview(code) {
+  const iframe = document.getElementById('preview');
+  // Use srcdoc for live preview
+  iframe.srcdoc = code;
+  document.getElementById('status').textContent = 'Updated';
+  document.getElementById('status').style.color = 'var(--success)';
+}
+
+// Initial preview
+updatePreview(initialCode);
+
+// Share
+window.shareCode = function() {
+  const code = editor.state.doc.toString();
+  const encoded = btoa(unescape(encodeURIComponent(code)));
+  const urlSafe = encoded.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = `${location.origin}${location.pathname}#${urlSafe}`;
+  document.getElementById('shareUrl').value = url;
+  document.getElementById('shareModal').classList.remove('hidden');
+  // Show native share button if supported
+  if (navigator.share) {
+    document.getElementById('nativeShareBtn').style.display = '';
+  }
+};
+
+window.copyShareUrl = function() {
+  const input = document.getElementById('shareUrl');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => {
+    const msg = document.getElementById('copiedMsg');
+    msg.classList.add('show');
+    setTimeout(() => msg.classList.remove('show'), 2000);
+  });
+};
+
+window.nativeShare = function() {
+  const url = document.getElementById('shareUrl').value;
+  navigator.share({
+    title: 'CalculatorBot Page',
+    text: 'Check out this page I made with CalculatorBot!',
+    url: url,
+  }).catch(() => {});
+};
+
+window.closeShare = function() {
+  document.getElementById('shareModal').classList.add('hidden');
+};
+
+window.refreshPreview = function() {
+  updatePreview(editor.state.doc.toString());
+};
+
+window.newFile = function() {
+  const fresh = `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Hello!</h1>
+  <p>Start typing your HTML here...</p>
+</body>
+</html>`;
+  editor.dispatch({
+    changes: { from: 0, to: editor.state.doc.length, insert: fresh }
+  });
+};
+
+// Gallery
+const examples = [
+  {
+    name: "🤖 Counter",
+    desc: "Click button to count up",
+    code: defaultCode,
+  },
+  {
+    name: "🎨 Drawing Pad",
+    desc: "Draw with your mouse",
+    code: `<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { margin: 0; background: #222; overflow: hidden; }
+  canvas { cursor: crosshair; }
+  .toolbar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; background: rgba(0,0,0,0.7); padding: 8px 16px;
+    border-radius: 50px; z-index: 10;
+  }
+  .color-btn {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 2px solid white; cursor: pointer;
+  }
+  .color-btn:hover { transform: scale(1.2); }
+  button { background: #ff6b6b; color: white; border: none; padding: 6px 14px; border-radius: 50px; cursor: pointer; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="color-btn" style="background:#ff6b6b" onclick="setColor('#ff6b6b')"></div>
+  <div class="color-btn" style="background:#4cdf8b" onclick="setColor('#4cdf8b')"></div>
+  <div class="color-btn" style="background:#7c5cff" onclick="setColor('#7c5cff')"></div>
+  <div class="color-btn" style="background:#ffb347" onclick="setColor('#ffb347')"></div>
+  <div class="color-btn" style="background:#fff" onclick="setColor('#ffffff')"></div>
+  <button onclick="clearCanvas()">Clear</button>
+</div>
+<canvas id="c"></canvas>
+<script>
+  const c = document.getElementById('c');
+  const ctx = c.getContext('2d');
+  c.width = innerWidth;
+  c.height = innerHeight;
+  let drawing = false;
+  let color = '#ff6b6b';
+  function setColor(cl) { color = cl; }
+  function clearCanvas() { ctx.clearRect(0,0,c.width,c.height); }
+  c.onpointerdown = (e) => {
+    drawing = true;
+    ctx.beginPath();
+    ctx.moveTo(e.clientX, e.clientY);
+  };
+  c.onpointermove = (e) => {
+    if (!drawing) return;
+    ctx.lineTo(e.clientX, e.clientY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  };
+  c.onpointerup = () => drawing = false;
+<\/script>
+</body>
+</html>`,
+  },
+  {
+    name: "🎮 Snake Game",
+    desc: "Classic snake, use arrow keys",
+    code: `<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+    margin: 0; background: #1a1a2e;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100vh; color: white; font-family: sans-serif;
+  }
+  canvas { border: 2px solid #e94560; border-radius: 8px; }
+  h2 { margin-bottom: 10px; }
+  p { color: #888; font-size: 14px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h2>🐍 Snake Game</h2>
+<canvas id="game" width="300" height="300"></canvas>
+<p>Use arrow keys to move!</p>
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const size = 15;
+  let snake = [{x:150,y:150}];
+  let dir = {x:size,y:0};
+  let food = newFood();
+  let score = 0;
+
+  function newFood() {
+    return {
+      x: Math.floor(Math.random()*20)*size,
+      y: Math.floor(Math.random()*20)*size
+    };
+  }
+
+  document.onkeydown = (e) => {
+    if (e.key==='ArrowUp' && dir.y===0) dir={x:0,y:-size};
+    if (e.key==='ArrowDown' && dir.y===0) dir={x:0,y:size};
+    if (e.key==='ArrowLeft' && dir.x===0) dir={x:-size,y:0};
+    if (e.key==='ArrowRight' && dir.x===0) dir={x:size,y:0};
+  };
+
+  setInterval(() => {
+    const head = {x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+    if (head.x<0||head.x>=300||head.y<0||head.y>=300||
+        snake.some(s=>s.x===head.x&&s.y===head.y)) {
+      snake = [{x:150,y:150}];
+      dir = {x:size,y:0};
+      score = 0;
+      return;
+    }
+    snake.unshift(head);
+    if (head.x===food.x && head.y===food.y) {
+      score++;
+      food = newFood();
+    } else {
+      snake.pop();
+    }
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0,0,300,300);
+    ctx.fillStyle = '#e94560';
+    ctx.beginPath();
+    ctx.arc(food.x+size/2, food.y+size/2, size/2, 0, Math.PI*2);
+    ctx.fill();
+    snake.forEach((s,i) => {
+      ctx.fillStyle = i===0 ? '#4cdf8b' : '#50fa7b';
+      ctx.fillRect(s.x+1, s.y+1, size-2, size-2);
+    });
+    ctx.fillStyle = 'white';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Score: '+score, 8, 18);
+  }, 120);
+<\/script>
+</body>
+</html>`,
+  },
+  {
+    name: "📝 To-Do List",
+    desc: "Add and check off tasks",
+    code: `<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+    font-family: sans-serif;
+    background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .app {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    height: fit-content;
+  }
+  h1 { color: #e94560; margin-bottom: 20px; }
+  .add-form { display: flex; gap: 8px; margin-bottom: 20px; }
+  input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid #eee;
+    border-radius: 10px;
+    font-size: 16px;
+    outline: none;
+  }
+  input:focus { border-color: #e94560; }
+  button {
+    background: #e94560;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .todo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .todo.done span { text-decoration: line-through; color: #aaa; }
+  .todo input[type=checkbox] { width: 20px; height: 20px; }
+  .todo span { flex: 1; font-size: 16px; }
+  .todo .del { background: none; color: #ccc; font-size: 20px; padding: 0; }
+  .todo .del:hover { color: #e94560; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📝 My To-Do List</h1>
+  <div class="add-form">
+    <input type="text" id="inp" placeholder="What do you need to do?" onkeydown="if(event.key==='Enter')add()">
+    <button onclick="add()">Add</button>
+  </div>
+  <div id="list"></div>
+</div>
+<script>
+  let todos = [];
+  function render() {
+    document.getElementById('list').innerHTML = todos.map((t, i) =>
+      \`<div class="todo \${t.done?'done':''}">
+        <input type="checkbox" \${t.done?'checked':''} onchange="toggle(\${i})">
+        <span>\${t.text}</span>
+        <button class="del" onclick="del(\${i})">&times;</button>
+      </div>\`
+    ).join('');
+  }
+  function add() {
+    const inp = document.getElementById('inp');
+    if (!inp.value.trim()) return;
+    todos.push({ text: inp.value.trim(), done: false });
+    inp.value = '';
+    render();
+  }
+  function toggle(i) { todos[i].done = !todos[i].done; render(); }
+  function del(i) { todos.splice(i, 1); render(); }
+  render();
+<\/script>
+</body>
+</html>`,
+  },
+  {
+    name: "✨ Emoji Rain",
+    desc: "Animated falling emojis",
+    code: `<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+    margin: 0; overflow: hidden;
+    background: #0f0f23;
+    font-size: 30px;
+  }
+  .emoji {
+    position: fixed;
+    animation: fall linear forwards;
+    pointer-events: none;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+  .msg {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: white; font-family: sans-serif;
+    font-size: 28px; text-align: center;
+    z-index: 10; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="msg">✨ Click anywhere to add more! ✨</div>
+<script>
+  const emojis = ['🤖','⭐','🎉','🚀','💜','🌈','🎮','🦄','🍕','⚡','🔥','🎸','🌟','💎','🎯'];
+  function spawn(x) {
+    const el = document.createElement('div');
+    el.className = 'emoji';
+    el.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    el.style.left = (x ?? Math.random()*innerWidth) + 'px';
+    el.style.top = '-40px';
+    const dur = 2 + Math.random()*3;
+    el.style.animation = \`fall \${dur}s linear forwards\`;
+    el.style.fontSize = (20 + Math.random()*30) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), dur*1000);
+  }
+  setInterval(() => spawn(), 200);
+  document.onclick = (e) => {
+    for (let i = 0; i < 10; i++) spawn(e.clientX + (Math.random()-0.5)*100);
+  };
+<\/script>
+</body>
+</html>`,
+  },
+];
+
+window.showGallery = function() {
+  const grid = document.getElementById('galleryGrid');
+  grid.innerHTML = examples.map((ex, i) => `
+    <div class="gallery-card" onclick="loadExample(${i})">
+      <div class="preview-thumb">${ex.code.slice(0, 120)}...</div>
+      <h3>${ex.name}</h3>
+      <p>${ex.desc}</p>
+    </div>
+  `).join('');
+  document.getElementById('galleryModal').classList.remove('hidden');
+};
+
+window.loadExample = function(i) {
+  const code = examples[i].code;
+  editor.dispatch({
+    changes: { from: 0, to: editor.state.doc.length, insert: code }
+  });
+  closeGallery();
+};
+
+window.closeGallery = function() {
+  document.getElementById('galleryModal').classList.add('hidden');
+};
+
+// Resizable divider
+const divider = document.getElementById('divider');
+const editorPane = document.getElementById('editorPane');
+let isDragging = false;
+
+divider.addEventListener('pointerdown', (e) => {
+  isDragging = true;
+  divider.classList.add('dragging');
+  divider.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  const container = document.querySelector('.main');
+  const rect = container.getBoundingClientRect();
+  const pct = ((e.clientX - rect.left) / rect.width) * 100;
+  const clamped = Math.max(20, Math.min(80, pct));
+  editorPane.style.flex = 'none';
+  editorPane.style.width = clamped + '%';
+});
+
+document.addEventListener('pointerup', () => {
+  isDragging = false;
+  divider.classList.remove('dragging');
+});
+
+// Keyboard shortcut: Ctrl/Cmd+S to save to localStorage
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    const code = editor.state.doc.toString();
+    localStorage.setItem('calculatorbot-code', code);
+    const status = document.getElementById('status');
+    status.textContent = 'Saved!';
+    status.style.color = 'var(--success)';
+    setTimeout(() => { status.textContent = 'Ready'; }, 1500);
+  }
+});
+</script>
+</body>
+</html>
